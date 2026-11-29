@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作业排版器</title>
+<link rel="stylesheet" href="katex/katex.min.css">
+<link rel="stylesheet" href="样式.css">
+<style>
+  /* 这里只管排版器自己的界面（屏幕上看），不影响打印出来的作业单 */
+  body { margin: 0; background: #e9e9e9; font-family: -apple-system, "PingFang SC", sans-serif; }
+  .工具栏 { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center;
+            padding: 8px 14px; background: #fff; border-bottom: 1px solid #ccc; font-size: 14px; }
+  .工具栏 button, .工具栏 label { font: inherit; padding: 5px 12px; border: 1px solid #888; border-radius: 6px; background: #fff; cursor: pointer; }
+  .工具栏 .状态 { margin-left: auto; }
+  .工具栏 .状态.超 { color: #b00; font-weight: 700; }
+  .工作区 { display: flex; gap: 16px; padding: 16px; align-items: flex-start; }
+  textarea { flex: 0 0 34%; height: calc(100vh - 90px); font: 13px/1.6 Menlo, monospace; padding: 10px;
+             border: 1px solid #bbb; border-radius: 6px; box-sizing: border-box; }
+  .纸 { width: 210mm; min-height: 297mm; padding: 13mm 14mm; box-sizing: border-box; background: #fff;
+        box-shadow: 0 1px 6px rgba(0,0,0,.2); }
+  .提示 { font-size: 13px; color: #b00; white-space: pre-wrap; }
+
+  @media print {
+    body { background: #fff; }
+    .工具栏, textarea, .提示 { display: none !important; }
+    .工作区 { display: block; padding: 0; }
+    .纸 { width: auto; min-height: 0; padding: 0; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="工具栏">
+  <label>打开内容文件<input type="file" accept=".txt,.md" hidden id="选文件"></label>
+  <button onclick="window.print()">打印 / 存成 PDF</button>
+  <span>打印时：纸张 A4，边距"默认"，<b>关掉页眉页脚</b></span>
+  <span class="状态" id="状态"></span>
+</div>
+<div class="工作区">
+  <textarea id="内容" placeholder="把 AI 给的作业内容粘贴到这里（从「日期：」开始）"></textarea>
+  <div>
+    <div class="提示" id="提示"></div>
+    <div class="纸"><div class="作业单" id="作业单"></div></div>
+  </div>
+</div>
+
+<script src="katex/katex.min.js"></script>
+<script src="文案.js"></script>
+<script src="渲染.js"></script>
+<script>
+  const 框 = document.getElementById("内容");
+  const 单 = document.getElementById("作业单");
+  function 刷新() {
+    const r = 排版(框.value, 单);
+    const 状态 = document.getElementById("状态");
+    状态.textContent = `${r.题数} 道题 · 约 ${r.页数} 页`;
+    状态.className = "状态" + (r.页数 > 文案.最多页数 ? " 超" : "");
+    if (r.页数 > 文案.最多页数) 状态.textContent += `（超过 ${文案.最多页数} 页了）`;
+    else if (r.页数 > 文案.理想页数) 状态.textContent += `（超过理想的 ${文案.理想页数} 页）`;
+    document.getElementById("提示").textContent = r.问题.join("\n");
+    try { localStorage.setItem("作业内容", 框.value); } catch (e) {}
+  }
+  框.addEventListener("input", 刷新);
+  document.getElementById("选文件").addEventListener("change", e => {
+    const f = e.target.files[0]; if (!f) return;
+    f.text().then(t => { 框.value = t; 刷新(); });
+  });
+  // 命令行生成 PDF 时，内容由 生成PDF.py 预先放进 window.预置内容
+  if (window.预置内容 !== undefined) { 框.value = window.预置内容; }
+  else { try { 框.value = localStorage.getItem("作业内容") || ""; } catch (e) {} }
+  刷新();
+  // 字体（尤其公式字体）加载完以后再排一次，选项列数才量得准
+  if (document.fonts) {
+    if (document.fonts.ready) document.fonts.ready.then(刷新);
+    document.fonts.addEventListener("loadingdone", 刷新);   // 大字体文件晚到时再排一次
+  }
+</script>
+</body>
+</html>

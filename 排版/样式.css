@@ -1,0 +1,91 @@
+/* ==========================================================
+   作业单的全部外观都在这个文件里。
+   想改字体、字号、行距、边框，只改这里；作业内容文件里没有任何样式。
+   改完后，以后每一份作业都会变，不管是哪个 AI 出的内容。
+
+   外观的原则（老师 2026-11-29 定）：功能要全，但别像公文。
+   字温和一点（文楷），线少、细，留白够，重点靠位置和字重，不靠粗框。
+
+   最常改的都在下面这一段变量里，改数字就行。
+   ========================================================== */
+/* 字体随 skill 一起带着走，所以在哪台机器上生成都一样。
+   主字体：玄冬楷书（马善政毛笔楷书的修订版，修了错字形、标点更规范；OFL 开源，只留常用字）。老师 2026-11-29 定：像一个字写得好的学霸大哥哥手写的，有秩序又随性。
+   它缺的少数符号（如 ①、·）由霞鹜文楷补。
+   这个字体没有粗体，所以全局关掉"浏览器硬加粗"，重点靠字号和位置。
+   想换字体：把字体文件放进 字体/ 文件夹，改下面的 src，再改 --正文字体。 */
+@font-face { font-family: "作业字体"; src: url("字体/玄冬楷书-常用字.woff2") format("woff2"); }
+@font-face { font-family: "补字"; src: url("字体/文楷-Regular-常用字.woff2") format("woff2"); }
+
+:root {
+  --正文字体: "作业字体", "补字", serif;
+  --正文字号: 11.2pt;
+  --行距: 1.72;
+  --公式放大: 1.0;           /* 公式相对正文的大小 */
+
+  --大标题字号: 17pt;
+  --板块标题字号: 13.5pt;
+  --小字字号: 9.6pt;          /* 来源、提示 */
+
+  --细线: 1px;
+
+  --页边距: 13mm 21mm;        /* 上下 左右。左右留宽一点，好看，也能在旁边写字 */
+  --题间距: 13px;
+  --缩进: 1.5em;              /* (1)(2) 小问和选项的缩进 */
+}
+
+/* ---------- 纸张 ---------- */
+@page { size: A4; margin: var(--页边距); }   /* 不印页码：浏览器打印时页眉页脚要关掉 */
+.作业单 {
+  font-family: var(--正文字体);
+  font-size: var(--正文字号);
+  line-height: var(--行距);
+  color: #000;                /* 热敏打印只用纯黑，不用灰色 */
+  font-synthesis: none;       /* 不让浏览器硬加粗 */
+}
+.作业单 .katex { font-size: calc(var(--公式放大) * 1em); }
+.作业单 b, .作业单 h1, .作业单 h2, .题号 { font-weight: 400; }
+
+/* ---------- 页头 ---------- */
+.页头 { display: flex; justify-content: space-between; align-items: baseline;
+        border-bottom: var(--细线) solid #000; padding-bottom: 2px; margin-bottom: 10px; }
+.页头 h1 { font-size: var(--大标题字号); margin: 0; letter-spacing: 3px; }
+.页头 .填写 { font-size: 10.5pt; }
+
+/* ---------- 开头那段话 ---------- */
+.开头 { margin: 0 0 4px; }
+.开头 p { margin: 0 0 2px; }
+.开头 ol { margin: 0; padding-left: 1.6em; }
+.开头 li { margin: 2px 0; }
+
+/* ---------- 每一块的标题 ---------- */
+h2.板块 { font-size: var(--板块标题字号); margin: 16px 0 7px; padding-bottom: 1px;
+          border-bottom: var(--细线) solid #000; break-after: avoid; page-break-after: avoid; }
+h2.板块 .序 { margin-right: 8px; }
+h2.板块 small { font-weight: 400; font-size: var(--小字字号); margin-left: 12px; }
+
+/* ---------- 题 ---------- */
+.题 { margin: 0 0 var(--题间距); break-inside: avoid; }
+.题头 { line-height: 1.5; margin-bottom: 1px; }
+.题号 { margin-right: 8px; }
+.题号::after { content: "."; }
+.来源 { font-size: var(--小字字号); }
+.小问 { padding-left: var(--缩进); text-indent: calc(-1 * var(--缩进)); margin: 1px 0 1px var(--缩进); }
+.题 p { margin: 0; }
+.题 img { display: block; max-width: 60%; max-height: 55mm; margin: 4px 0 2px var(--缩进);
+          filter: grayscale(1) contrast(1.6); }
+
+/* 选项：排版器自动在 4 列 / 2 列 / 1 列里选放得下的那种 */
+.选项 { display: grid; align-items: center; margin: 3px 0 0 var(--缩进); }
+.选项.列4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.选项.列2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.选项.列1 { grid-template-columns: minmax(0, 1fr); }
+.选项 > span { white-space: nowrap; overflow: hidden; min-width: 0; padding-right: 8px; }
+.选项.列1 > span { white-space: normal; overflow: visible; }
+.选项 .内 { font-style: normal; display: inline-block; }
+.选项.列1 .内 { display: inline; }
+
+.回看 { font-size: var(--小字字号); text-align: right; margin-top: -4px; }
+
+/* ---------- 结尾：下节课带上 ---------- */
+.结尾 { margin-top: 14px; padding: 4px 12px; border: var(--细线) solid #000; border-radius: 8px;
+        break-inside: avoid; }
