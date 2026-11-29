@@ -57,7 +57,9 @@ def main():
                 for f in 目标.rglob("*"):
                     if f.is_file():
                         z.write(f, pathlib.Path("homework-sheet") / f.relative_to(目标))
-            print(f"已放好上传用的压缩包：{输出 / 'homework-sheet.zip'}")
+            # 同一个包再存一份 .skill：有的 App 认这种文件，会在旁边给"保存技能"按钮
+            shutil.copy(输出 / "homework-sheet.zip", 输出 / "homework-sheet.skill")
+            print(f"已放好上传用的压缩包：{输出 / 'homework-sheet.zip'}（另有一份 homework-sheet.skill）")
     except Exception as e:
         print(f"拉不到最新版（{e}），用装好的版本：{本目录}（版本 {版本(本目录)}）", file=sys.stderr)
         print(f"用装好的版本：{本目录}（版本 {版本(本目录)}）")
