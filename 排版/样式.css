@@ -53,15 +53,14 @@
 
 /* ---------- 开头那段话 ---------- */
 .开头 { margin: 0 0 4px; }
-.开头 p { margin: 0 0 2px; }
-.开头 ol { margin: 0; padding-left: 1.6em; }
-.开头 li { margin: 2px 0; }
+.开头 p { margin: 1px 0; padding-left: 5.8em; text-indent: -5.8em; }   /* 一句话折行时对齐到文字开头 */
+.开头 .名 { display: inline-block; width: 2.6em; }
+.开头 .数 { display: inline-block; width: 3.2em; }
+.开头 .名, .开头 .数 { text-indent: 0; }
 
 /* ---------- 每一块的标题 ---------- */
 h2.板块 { font-size: var(--板块标题字号); margin: 16px 0 7px; padding-bottom: 1px;
           border-bottom: var(--细线) solid #000; break-after: avoid; page-break-after: avoid; }
-h2.板块 .序 { margin-right: 8px; }
-h2.板块 small { font-weight: 400; font-size: var(--小字字号); margin-left: 12px; }
 
 /* ---------- 题 ---------- */
 .题 { margin: 0 0 var(--题间距); break-inside: avoid; }
@@ -84,7 +83,6 @@ h2.板块 small { font-weight: 400; font-size: var(--小字字号); margin-left:
 .选项 .内 { font-style: normal; display: inline-block; }
 .选项.列1 .内 { display: inline; }
 
-.回看 { font-size: var(--小字字号); text-align: right; margin-top: -4px; }
 
 /* ---------- 结尾：下节课带上 ---------- */
 .结尾 { margin-top: 14px; padding: 4px 12px; border: var(--细线) solid #000; border-radius: 8px;

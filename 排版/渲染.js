@@ -70,7 +70,6 @@
     if (/^(https?:|file:|data:|\/)/.test(路径)) return 路径.startsWith("/") ? "file://" + 路径 : 路径;
     return (window.图片根目录 || "") + 路径;
   }
-  const 是解答题 = 题 => 题.正文.some(x => x.种类 === "小问");
 
   function 友好日期(日期) {
     const m = 日期.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
@@ -85,23 +84,19 @@
     类别列表.forEach(k => (分组[k] = 结果.题.filter(t => t.类别 === k)));
     const 有的板块 = 文案.板块.filter(b => 分组[b.类别].length);
     const 序 = "一二三四五六";
-    const 分钟 = b => Math.ceil(分组[b.类别].reduce((s, t) => s + (是解答题(t) ? b.分钟.解答题 : b.分钟.小题), 0) / 5) * 5;
-    const 总分钟 = 有的板块.reduce((s, b) => s + 分钟(b), 0);
 
     let h = `<div class="页头"><h1>${文案.标题}</h1><span class="填写">${文案.页头右边.replace("{日期}", 友好日期(结果.日期))}</span></div>`;
 
-    h += `<div class="开头"><p>${文案.开头.replace("{总分钟}", 总分钟)}</p><ol>`;
+    // 开头：每块一行，名字、几道、一句话。不写用时，不写怎么做
+    h += `<div class="开头">`;
     有的板块.forEach(b => {
-      h += `<li><b>${b.名称}</b> ${分组[b.类别].length} 道，约 ${分钟(b)} 分钟。${b.为什么}</li>`;
+      h += `<p><span class="名">${b.名称}</span><span class="数">${分组[b.类别].length} 道</span>${b.一句话}</p>`;
     });
-    h += `</ol></div>`;
+    h += `</div>`;
 
     有的板块.forEach((b, i) => {
-      h += `<h2 class="板块"><span class="序">${序[i]}</span>${b.名称}<small>${b.小字}</small></h2>`;
-      const 回看们 = [];
+      h += `<h2 class="板块">${序[i]}、${b.名称}</h2>`;
       分组[b.类别].forEach((t, n) => {
-        const 名 = `${b.类别} ${n + 1}`;
-        if (t.回看) 回看们.push(`${名} → ${t.回看}`);
         const 小标 = [b.类别 === "回温" ? t.章节 : "", t.来源].filter(Boolean).map(转义).join(" · ");
         h += `<div class="题"><div class="题头"><span class="题号">${n + 1}</span><span class="来源">${小标}</span></div>`;
         let 选项 = [];
@@ -117,10 +112,9 @@
         });
         收选项();
         t.图.forEach(p => (h += `<img src="${转义(图片地址(p))}">`));
-        // 追问暂时不印（老师 2026-11-29 说先去掉），内容文本里写了也不影响
+        // 追问、回看暂时不印（老师 2026-11-29 说去掉），内容文本里写了也不影响
         h += `</div>`;
       });
-      if (回看们.length) h += `<p class="回看">${文案.回看前缀}：${回看们.map(转义).join("　")}</p>`;
     });
 
     if (结果.带上.length) {
