@@ -71,11 +71,9 @@
     return (window.图片根目录 || "") + 路径;
   }
 
-  function 友好日期(日期) {
+  function 月日(日期) {
     const m = 日期.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-    if (!m) return 转义(日期);
-    const d = new Date(+m[1], +m[2] - 1, +m[3]);
-    return `${+m[2]} 月 ${+m[3]} 日 · 周${"日一二三四五六"[d.getDay()]}`;
+    return m ? `${+m[2]}月${+m[3]}日` : 转义(日期);
   }
 
   function 生成(结果) {
@@ -85,17 +83,17 @@
     const 有的板块 = 文案.板块.filter(b => 分组[b.类别].length);
     const 序 = "一二三四五六";
 
-    let h = `<div class="页头"><h1>${文案.标题}</h1><span class="填写">${文案.页头右边.replace("{日期}", 友好日期(结果.日期))}</span></div>`;
+    let h = `<div class="页头"><h1>${文案.标题.replace("{月日}", 月日(结果.日期))}</h1></div>`;
 
-    // 开头：每块一行，名字、几道、一句话。不写用时，不写怎么做
-    h += `<div class="开头">`;
-    有的板块.forEach(b => {
-      h += `<p><span class="名">${b.名称}</span><span class="数">${分组[b.类别].length} 道</span>${b.一句话}</p>`;
-    });
+    // 开头：作业说明 + 下周带上
+    const 带上 = [...(文案.默认带上 || []), ...结果.带上.filter(x => !(文案.默认带上 || []).includes(x))];
+    h += `<div class="说明">`;
+    (文案.说明 || []).forEach(x => (h += `<p>${排文字(x)}</p>`));
+    if (带上.length) h += `<p class="带上"><b>${文案.带上标题}：</b>${带上.map(排文字).join("；")}。</p>`;
     h += `</div>`;
 
     有的板块.forEach((b, i) => {
-      h += `<h2 class="板块">${序[i]}、${b.名称}</h2>`;
+      h += `<h2 class="板块"><span class="名">${序[i]}、${b.名称}</span><small>${b.一句话.split(/(?<=。)/).filter(x => x.trim()).join("<br>")}</small></h2>`;
       分组[b.类别].forEach((t, n) => {
         const 小标 = [b.类别 === "回温" ? t.章节 : "", t.来源].filter(Boolean).map(转义).join(" · ");
         h += `<div class="题"><div class="题头"><span class="题号">${n + 1}</span><span class="来源">${小标}</span></div>`;
@@ -117,9 +115,6 @@
       });
     });
 
-    if (结果.带上.length) {
-      h += `<div class="结尾"><b>${文案.结尾标题}：</b>${结果.带上.map(排文字).join("；")}</div>`;
-    }
     return h;
   }
 
@@ -129,8 +124,8 @@
       for (const 列 of [4, 2, 1]) {
         div.className = `选项 列${列}`;
         if (列 === 1) break;
-        // 量选项文字本身的宽度，加上和下一项之间的空隙，看格子装不装得下
-        const 放得下 = [...div.children].every(s => s.firstElementChild.getBoundingClientRect().width + 12 <= s.getBoundingClientRect().width);
+        // 量选项文字本身的宽度，加上和下一项之间留够的空隙（约一个半字），看格子装不装得下
+        const 放得下 = [...div.children].every(s => s.firstElementChild.getBoundingClientRect().width + 24 <= s.getBoundingClientRect().width);
         if (放得下) break;
       }
     });

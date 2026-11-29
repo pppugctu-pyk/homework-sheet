@@ -3,23 +3,23 @@
    想改字体、字号、行距、边框，只改这里；作业内容文件里没有任何样式。
    改完后，以后每一份作业都会变，不管是哪个 AI 出的内容。
 
-   外观的原则（老师 2026-11-29 定）：功能要全，但别像公文。
-   字温和一点（文楷），线少、细，留白够，重点靠位置和字重，不靠粗框。
+   外观的原则（老师 2026-11-29 定）：功能要全，但别像公文，也别压人。
+   一份舒服、有质量的作业单，对学生写题的心情影响很大。字轻、线少而细、留白够，有呼吸感。
 
    最常改的都在下面这一段变量里，改数字就行。
    ========================================================== */
 /* 字体随 skill 一起带着走，所以在哪台机器上生成都一样。
-   主字体：玄冬楷书（马善政毛笔楷书的修订版，修了错字形、标点更规范；OFL 开源，只留常用字）。老师 2026-11-29 定：像一个字写得好的学霸大哥哥手写的，有秩序又随性。
-   它缺的少数符号（如 ①、·）由霞鹜文楷补。
-   这个字体没有粗体，所以全局关掉"浏览器硬加粗"，重点靠字号和位置。
-   想换字体：把字体文件放进 字体/ 文件夹，改下面的 src，再改 --正文字体。 */
-@font-face { font-family: "作业字体"; src: url("字体/玄冬楷书-常用字.woff2") format("woff2"); }
-@font-face { font-family: "补字"; src: url("字体/文楷-Regular-常用字.woff2") format("woff2"); }
+   字体：霞鹜文楷 常规体（OFL 开源，只留常用字）。老师 2026-11-29 定：笔画细、端正、轻，配上松的间距，整页不压人。
+   试过的：毛笔楷书（马善政、玄冬楷书）笔画重，一页排下来黑压压的，看着有压力；
+   v1.1 用过文楷但当时间距紧、还用了中粗体，显得挤。
+   这个字体只用常规体，全局关掉"浏览器硬加粗"，重点靠字号和位置。
+   想换字体：把字体文件放进 字体/ 文件夹，改下面的 src。 */
+@font-face { font-family: "作业字体"; src: url("字体/文楷-Regular-常用字.woff2") format("woff2"); }
 
 :root {
-  --正文字体: "作业字体", "补字", serif;
-  --正文字号: 11.2pt;
-  --行距: 1.72;
+  --正文字体: "作业字体", serif;
+  --正文字号: 10.6pt;
+  --行距: 1.95;
   --公式放大: 1.0;           /* 公式相对正文的大小 */
 
   --大标题字号: 17pt;
@@ -29,7 +29,7 @@
   --细线: 1px;
 
   --页边距: 13mm 21mm;        /* 上下 左右。左右留宽一点，好看，也能在旁边写字 */
-  --题间距: 13px;
+  --题间距: 28px;
   --缩进: 1.5em;              /* (1)(2) 小问和选项的缩进 */
 }
 
@@ -41,30 +41,26 @@
   line-height: var(--行距);
   color: #000;                /* 热敏打印只用纯黑，不用灰色 */
   font-synthesis: none;       /* 不让浏览器硬加粗 */
+  letter-spacing: -0.04em;    /* 字距略收（老师 2026-11-29 定：文楷默认字距看着有点散） */
 }
-.作业单 .katex { font-size: calc(var(--公式放大) * 1em); }
+.作业单 .katex { font-size: calc(var(--公式放大) * 1em); letter-spacing: normal; }
 .作业单 b, .作业单 h1, .作业单 h2, .题号 { font-weight: 400; }
 
 /* ---------- 页头 ---------- */
-.页头 { display: flex; justify-content: space-between; align-items: baseline;
-        border-bottom: var(--细线) solid #000; padding-bottom: 2px; margin-bottom: 10px; }
-.页头 h1 { font-size: var(--大标题字号); margin: 0; letter-spacing: 3px; }
-.页头 .填写 { font-size: 10.5pt; }
-
-/* ---------- 开头那段话 ---------- */
-.开头 { margin: 0 0 4px; }
-.开头 p { margin: 1px 0; padding-left: 5.8em; text-indent: -5.8em; }   /* 一句话折行时对齐到文字开头 */
-.开头 .名 { display: inline-block; width: 2.6em; }
-.开头 .数 { display: inline-block; width: 3.2em; }
-.开头 .名, .开头 .数 { text-indent: 0; }
+.页头 { border-bottom: var(--细线) solid #000; padding-bottom: 4px; margin-bottom: 6px; }
+.页头 h1 { font-size: var(--大标题字号); margin: 0; letter-spacing: 2px; }
 
 /* ---------- 每一块的标题 ---------- */
-h2.板块 { font-size: var(--板块标题字号); margin: 16px 0 7px; padding-bottom: 1px;
-          border-bottom: var(--细线) solid #000; break-after: avoid; page-break-after: avoid; }
+h2.板块 { font-size: var(--板块标题字号); margin: 28px 0 12px; padding-bottom: 6px;
+          border-bottom: var(--细线) solid #000; break-after: avoid; page-break-after: avoid;
+          display: flex; align-items: baseline; }
+h2.板块 .名 { flex: none; }
+/* 标题旁的小字：这一块为什么要做（老师的原话）。太长就在小字自己的区域里折行 */
+h2.板块 small { font-size: var(--小字字号); line-height: 1.8; margin-left: 24px; }
 
 /* ---------- 题 ---------- */
 .题 { margin: 0 0 var(--题间距); break-inside: avoid; }
-.题头 { line-height: 1.5; margin-bottom: 1px; }
+.题头 { line-height: 1.5; margin-bottom: 3px; }
 .题号 { margin-right: 8px; }
 .题号::after { content: "."; }
 .来源 { font-size: var(--小字字号); }
@@ -84,6 +80,8 @@ h2.板块 { font-size: var(--板块标题字号); margin: 16px 0 7px; padding-bo
 .选项.列1 .内 { display: inline; }
 
 
-/* ---------- 结尾：下节课带上 ---------- */
-.结尾 { margin-top: 14px; padding: 4px 12px; border: var(--细线) solid #000; border-radius: 8px;
-        break-inside: avoid; }
+/* ---------- 开头：作业说明 + 下周带上 ---------- */
+.说明 { margin: 4px 0 6px; padding: 8px 14px; border: var(--细线) solid #000; border-radius: 8px;
+        break-inside: avoid; font-size: 10.4pt; line-height: 1.8; }
+.说明 p { margin: 0 0 3px; }
+.说明 .带上 { margin: 6px 0 0; }
