@@ -10,6 +10,7 @@ import io
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import urllib.request
@@ -33,8 +34,12 @@ def main():
     目标 = pathlib.Path(tempfile.gettempdir()) / "homework-sheet-最新"
     地址 = f"https://codeload.github.com/{仓库}/zip/refs/heads/{分支}"
     try:
-        with urllib.request.urlopen(地址, timeout=25) as r:
-            数据 = r.read()
+        try:
+            with urllib.request.urlopen(地址, timeout=25) as r:
+                数据 = r.read()
+        except Exception:
+            # 有的 Python 找不到证书，换 curl 再试一次
+            数据 = subprocess.run(["curl", "-sfL", "--max-time", "40", 地址], check=True, capture_output=True).stdout
         临时 = pathlib.Path(tempfile.mkdtemp())
         zipfile.ZipFile(io.BytesIO(数据)).extractall(临时)
         根 = next(p for p in 临时.iterdir() if p.is_dir())
