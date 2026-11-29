@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """把 homework-sheet 的最新版从 GitHub 拉到临时目录，打印它所在的文件夹。
+只在老师明确说"更新"时运行。
 
 用法：python3 更新.py
 - 拉到了：打印  最新版：<文件夹>（版本 vX）
@@ -49,6 +50,14 @@ def main():
             shutil.rmtree(目标)
         shutil.move(str(根), str(目标))
         print(f"最新版：{目标}（版本 {版本(目标)}）")
+        # 在 Claude App 里：顺手把最新版打成 zip 交给老师，想长期用就重新上传
+        输出 = pathlib.Path("/mnt/user-data/outputs")
+        if 输出.is_dir():
+            with zipfile.ZipFile(输出 / "homework-sheet.zip", "w", zipfile.ZIP_DEFLATED) as z:
+                for f in 目标.rglob("*"):
+                    if f.is_file():
+                        z.write(f, pathlib.Path("homework-sheet") / f.relative_to(目标))
+            print(f"已放好上传用的压缩包：{输出 / 'homework-sheet.zip'}")
     except Exception as e:
         print(f"拉不到最新版（{e}），用装好的版本：{本目录}（版本 {版本(本目录)}）", file=sys.stderr)
         print(f"用装好的版本：{本目录}（版本 {版本(本目录)}）")
