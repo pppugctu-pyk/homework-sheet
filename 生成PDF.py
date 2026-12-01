@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 本目录 = pathlib.Path(__file__).resolve().parent
 排版目录 = 本目录 / "排版"
@@ -87,32 +88,179 @@ def 安装浏览器():
 }
 受限参数[2] = 受限参数[1] + ["--single-process", "--in-process-gpu"]   # 最严的环境才需要；完整版 Chrome 有时不认
 
+每次限时 = 75   # 本机两秒就好；云端沙盒慢一些，但卡住超过这么久就是真卡住了
 
-def 打印(浏览器, 页面地址, 输出, 受限, 临时目录):
+
+def 启动参数(浏览器, 受限, 临时目录):
     参数 = [
         浏览器,
         "--headless" if 浏览器.endswith("headless_shell") or "headless-shell" in 浏览器 else "--headless=new",
         "--disable-gpu",
         "--allow-file-access-from-files",
-        "--no-pdf-header-footer",
-        "--virtual-time-budget=8000",
+        "--no-first-run",
         f"--user-data-dir={tempfile.mkdtemp(dir=临时目录)}",
-        f"--print-to-pdf={输出}",
     ]
     if 受限 == 0 and sys.platform.startswith("linux"):
         参数 += ["--no-sandbox", "--disable-dev-shm-usage"]
-    参数 += 受限参数[受限]
-    参数.append(页面地址)
+    return 参数 + 受限参数[受限]
+
+
+def 关掉(进程):
+    """连 Chrome 的子进程一起关掉，免得残留的进程占着资源、拖住下一次。"""
+    try:
+        os.killpg(进程.pid, 9)
+    except Exception:
+        try:
+            进程.kill()
+        except Exception:
+            pass
+    try:
+        进程.wait(timeout=10)
+    except Exception:
+        pass
+
+
+def 末行(日志):
+    try:
+        行 = [x for x in 日志.read_text("utf-8", "replace").splitlines() if x.strip()]
+    except Exception:
+        行 = []
+    return 行[-1] if 行 else ""
+
+
+def 打印_调试管道(浏览器, 页面地址, 输出, 受限, 临时目录):
+    """用 Chrome 的调试管道一步步来：打开页面 → 等字体和排版完成 → 打印。
+    不靠 --virtual-time-budget，卡住时也知道卡在哪一步。只在 macOS / Linux 上用。"""
+    import base64, select
+    import fcntl
+    命令读, 命令写 = os.pipe()   # 我们写，Chrome 从 3 号读
+    回复读, 回复写 = os.pipe()   # Chrome 往 4 号写，我们读
+    # 先挪到大号码上，免得它们本身就是 3、4 号，接的时候互相覆盖
+    高 = [fcntl.fcntl(fd, fcntl.F_DUPFD, 20) for fd in (命令读, 回复写)]
+    os.close(命令读)
+    os.close(回复写)
+    命令读, 回复写 = 高
+
+    def 接管道():
+        os.dup2(命令读, 3)
+        os.dup2(回复写, 4)
+
+    日志 = pathlib.Path(tempfile.mkstemp(dir=临时目录, suffix=".log")[1])
+    with open(日志, "wb") as 日志文件:
+        进程 = subprocess.Popen(启动参数(浏览器, 受限, 临时目录) + ["--remote-debugging-pipe", "about:blank"],
+                              stdin=subprocess.DEVNULL, stdout=日志文件, stderr=日志文件,
+                              preexec_fn=接管道, close_fds=False, start_new_session=True)
+    os.close(命令读)
+    os.close(回复写)
+    截止 = time.time() + 每次限时
+    缓冲 = b""
+    编号 = [0]
+    步骤 = ["启动 Chrome"]
+
+    def 收一条():
+        nonlocal 缓冲
+        while b"\0" not in 缓冲:
+            剩 = 截止 - time.time()
+            if 剩 <= 0:
+                raise TimeoutError(f"{步骤[0]}时卡住了（{每次限时} 秒没反应）")
+            可读, _, _ = select.select([回复读], [], [], min(剩, 1))
+            if not 可读:
+                if 进程.poll() is not None:
+                    raise RuntimeError(f"{步骤[0]}时 Chrome 退出了：{末行(日志) or '没有报错信息'}")
+                continue
+            块 = os.read(回复读, 1 << 20)
+            if not 块:
+                raise RuntimeError(f"{步骤[0]}时 Chrome 退出了：{末行(日志) or '没有报错信息'}")
+            缓冲 += 块
+        一条, 缓冲 = 缓冲.split(b"\0", 1)
+        return json.loads(一条)
+
+    def 发(方法, 参数=None, 会话=None):
+        编号[0] += 1
+        消息 = {"id": 编号[0], "method": 方法, "params": 参数 or {}}
+        if 会话:
+            消息["sessionId"] = 会话
+        os.write(命令写, json.dumps(消息).encode() + b"\0")
+        while True:
+            m = 收一条()
+            if m.get("id") == 编号[0]:
+                if "error" in m:
+                    raise RuntimeError(f"{步骤[0]}时出错：{m['error'].get('message')}")
+                return m.get("result", {})
+
+    def 等事件(名, 会话):
+        while True:
+            m = 收一条()
+            if m.get("method") == 名 and m.get("sessionId") == 会话:
+                return
+
+    try:
+        目标 = 发("Target.createTarget", {"url": "about:blank"})["targetId"]
+        会话 = 发("Target.attachToTarget", {"targetId": 目标, "flatten": True})["sessionId"]
+        发("Page.enable", 会话=会话)
+        步骤[0] = "打开页面"
+        发("Page.navigate", {"url": 页面地址}, 会话)
+        等事件("Page.loadEventFired", 会话)
+        步骤[0] = "等字体和排版"
+        # 字体到齐后页面会自己再排一次；多等两帧和一小会儿，等它排完
+        发("Runtime.evaluate", {"awaitPromise": True, "expression":
+            "(async()=>{for(let i=0;i<3;i++){await document.fonts.ready;"
+            "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));"
+            "await new Promise(r=>setTimeout(r,300));}return document.fonts.status})()"}, 会话)
+        步骤[0] = "打印成 PDF"
+        结果 = 发("Page.printToPDF", {"preferCSSPageSize": True, "printBackground": True,
+                                   "displayHeaderFooter": False}, 会话)
+        输出.write_bytes(base64.b64decode(结果["data"]))
+        try:
+            发("Browser.close")
+        except Exception:
+            pass
+        return None
+    except Exception as e:
+        return str(e)
+    finally:
+        for fd in (命令写, 回复读):
+            try:
+                os.close(fd)
+            except Exception:
+                pass
+        关掉(进程)
+
+
+def 打印_命令行(浏览器, 页面地址, 输出, 受限, 临时目录):
+    """老办法：一条命令让 Chrome 直接存 PDF。"""
+    参数 = 启动参数(浏览器, 受限, 临时目录) + [
+        "--no-pdf-header-footer", "--virtual-time-budget=8000", f"--print-to-pdf={输出}", 页面地址]
+    # 报错写进文件，不用管道：Chrome 的子进程会一直占着管道，让这里白等到超时
+    日志 = pathlib.Path(tempfile.mkstemp(dir=临时目录, suffix=".log")[1])
+    with open(日志, "wb") as 日志文件:
+        进程 = subprocess.Popen(参数, stdin=subprocess.DEVNULL, stdout=日志文件, stderr=日志文件,
+                              start_new_session=True)
+    try:
+        进程.wait(timeout=每次限时)
+        错误 = 末行(日志) or "Chrome 没有生成 PDF"
+    except subprocess.TimeoutExpired:
+        错误 = f"Chrome {每次限时} 秒没生成完：{末行(日志) or '没有报错信息'}"
+    finally:
+        关掉(进程)
+    return 错误
+
+
+def 打印(浏览器, 页面地址, 输出, 受限, 临时目录, 办法):
     if 输出.exists():
         输出.unlink()
-    try:
-        r = subprocess.run(参数, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=180)
-        错误 = r.stderr.decode("utf-8", "replace").strip().splitlines()
-    except Exception as e:
-        错误 = [str(e)]
+    错误 = (打印_调试管道 if 办法 == "管道" else 打印_命令行)(浏览器, 页面地址, 输出, 受限, 临时目录)
     if 输出.exists() and 输出.stat().st_size > 1000:
         return None
-    return 错误[-1] if 错误 else "Chrome 没有生成 PDF"
+    return 错误 or "Chrome 没有生成 PDF"
+
+
+def 版本(浏览器):
+    try:
+        r = subprocess.run([浏览器, "--version"], stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+        return r.stdout.decode("utf-8", "replace").strip() or "?"
+    except Exception as e:
+        return f"?（{e}）"
 
 
 def main():
@@ -138,31 +286,39 @@ def main():
         临时页.write_text(页面, encoding="utf-8")
         地址 = 临时页.as_uri()
 
-        # 依次试：本机浏览器（普通 → 受限 → 最严）→ 装 Chromium 后再来一遍（受限 → 最严）
-        步骤 = [(False, 0), (False, 1), (False, 2), (True, 1), (True, 2)]
+        # 依次试：本机浏览器（调试管道 → 命令行；普通 → 受限 → 最严）→ 装 Chromium 后再来一遍
+        管道 = "管道" if sys.platform != "win32" else "命令行"
+        步骤 = [(False, 管道, 0), (False, "命令行", 0), (False, 管道, 1), (False, "命令行", 1),
+                (False, 管道, 2), (False, "命令行", 2), (True, 管道, 1), (True, "命令行", 1), (True, 管道, 2)]
         if os.environ.get("HS_RESTRICTED") == "1":
-            步骤 = 步骤[1:]
-        最后错误 = "没有可用的 Chrome / Chromium"
+            步骤 = [x for x in 步骤 if x[2] > 0]
+        记录 = []
         浏览器 = 找浏览器()
         已装 = False
         成功 = False
-        for 第几次, (要装, 受限) in enumerate(步骤):
+        for 第几次, (要装, 办法, 受限) in enumerate(步骤):
             if (要装 or not 浏览器) and not 已装:
                 已装 = True
                 新 = 安装浏览器()
                 if not 新:
+                    记录.append("装 Chromium 没装上")
                     break
                 浏览器 = 新
             if not 浏览器:
                 break
-            错误 = 打印(浏览器, 地址, 输出, 受限, 临时目录)
+            if not any(浏览器 in x for x in 记录):
+                记录.append(f"浏览器：{浏览器}（{版本(浏览器)}）")
+            开始 = time.time()
+            错误 = 打印(浏览器, 地址, 输出, 受限, 临时目录, 办法)
             if 错误 is None:
                 成功 = True
                 break
-            最后错误 = 错误
+            记录.append(f"第 {第几次 + 1} 次（{办法}，受限 {受限}，{time.time() - 开始:.0f} 秒）：{错误}")
             print(f"第 {第几次 + 1} 次生成没成功（{错误}），换个办法再试……", file=sys.stderr)
         if not 成功:
-            sys.exit(f"生成 PDF 失败。报错最后一行：{最后错误}\n可以改用 排版/排版器.html 手动粘贴打印。")
+            sys.exit("生成 PDF 失败。下面是每一次的情况，请原样转给老师，带回电脑上修：\n"
+                     + ("\n".join(记录) or "没有可用的 Chrome / Chromium")
+                     + "\n这次可以改用 排版/排版器.html 手动粘贴打印。")
 
     页数 = len(re.findall(rb"/Type\s*/Page[^s]", 输出.read_bytes()))
     print(f"已生成：{输出}（{页数} 页）")
