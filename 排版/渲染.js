@@ -89,11 +89,11 @@
     const 带上 = [...(文案.默认带上 || []), ...结果.带上.filter(x => !(文案.默认带上 || []).includes(x))];
     h += `<div class="说明">`;
     (文案.说明 || []).forEach(x => (h += `<p>${排文字(x)}</p>`));
-    if (带上.length) h += `<p class="带上"><b>${文案.带上标题}：</b>${带上.map(排文字).join("；")}。</p>`;
+    if (带上.length) h += `<p class="带上"><b>${文案.带上标题}：</b>${带上.map(排文字).join("；")}。${文案.带上之后 || ""}</p>`;
     h += `</div>`;
 
     有的板块.forEach((b, i) => {
-      h += `<h2 class="板块"><span class="名">${序[i]}、${b.名称}</span><small>${b.一句话.split(/(?<=。)/).filter(x => x.trim()).join("<br>")}</small></h2>`;
+      h += `<h2 class="板块"><span class="名">${序[i]}、${b.名称}</span></h2>`;
       分组[b.类别].forEach((t, n) => {
         const 小标 = [b.类别 === "回温" ? t.章节 : "", t.来源].filter(Boolean).map(转义).join(" · ");
         h += `<div class="题"><div class="题头"><span class="题号">${n + 1}</span><span class="来源">${小标}</span></div>`;
