@@ -271,6 +271,20 @@ def main():
     输出.parent.mkdir(parents=True, exist_ok=True)
 
     内容 = 输入.read_text(encoding="utf-8")
+    # 「图：」写的图片必须找得到，找不到就停下：不然 Chrome 会悄悄空着，印出来少一张图（2026-12-13）
+    缺图 = []
+    for 行 in 内容.splitlines():
+        m = re.match(r"^\s*图\s*[:：]\s*(.+?)\s*$", 行)
+        if not m or re.match(r"^(https?:|data:)", m.group(1)):
+            continue
+        p = m.group(1)
+        路径 = pathlib.Path(p[7:] if p.startswith("file://") else p)
+        if not 路径.is_absolute():
+            路径 = 输入.parent / 路径
+        if not 路径.exists():
+            缺图.append(f"  {p}（应该在：{路径}）")
+    if 缺图:
+        sys.exit("找不到这些图，没有生成 PDF。把图片放到内容文本旁边，或者改「图：」那行的路径：\n" + "\n".join(缺图))
     模板 = (排版目录 / "排版器.html").read_text(encoding="utf-8")
     基准 = 排版目录.as_uri() + "/"
     图片根 = 输入.parent.as_uri() + "/"
